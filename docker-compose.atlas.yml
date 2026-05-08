@@ -1,0 +1,50 @@
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.14.0
+    container_name: medallion-elasticsearch
+    environment:
+      - node.name=medallion-es
+      - cluster.name=medallion-cluster
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "9200:9200"
+    networks:
+      - medallion-net
+
+  atlas:
+    image: sburn/apache-atlas:2.3.0
+    container_name: medallion-atlas
+    environment:
+      - ATLAS_SERVER_PORT=21000
+      - ELASTICSEARCH_HOST=medallion-elasticsearch
+      - ELASTICSEARCH_PORT=9200
+    ports:
+      - "21000:21000"
+    volumes:
+      - atlas_data:/opt/atlas/data
+      - ./atlas/atlas-application.properties:/opt/atlas/conf/atlas-application.properties
+    depends_on:
+      - elasticsearch
+    networks:
+      - medallion-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:21000/api/atlas/v2/types/typedefs/headers"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+networks:
+  medallion-net:
+    external: true
+    name: lakehouse-metadata_lakehouse_network
+
+volumes:
+  atlas_data:
